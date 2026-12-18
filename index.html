@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes anniversaires multiples</title>
+<meta name="claude:search" content="Calculateur d'anniversaires selon neuf calendriers du monde : grégorien, hégirien, hébraïque, chinois, persan, indien, éthiopien, copte et julien/amazigh. On importe une liste de dates de naissance de proches (copier-coller, CSV ou contacts vCard), on voit sur une frise de l'année quand tombe chaque anniversaire, puis on exporte les dates avec rappels vers l'agenda de l'iPhone ou d'Android (.ics, Google Agenda).">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140d12);--ink:light-dark(#1c1430,#f4eef2);--mute:light-dark(#5d5568,#b9aebb);--red:#b3123f;--redk:light-dark(#b3123f,#5e0a22);--sun:#ffb703;--line:light-dark(#e7e1ea,#33262f);--soft:light-dark(#fbf3f6,#1e141a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+h2{font-size:clamp(28px,4vw,40px)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;cursor:pointer;font-weight:600}
+button.main{background:var(--red);color:#fff;border-color:var(--red)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+select,input,textarea{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 12px}
+.mute{color:var(--mute)}.small{font-size:14px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header.band{background:var(--redk);color:#fff}
+header h1{font-size:clamp(34px,5.5vw,52px)}
+header p{max-width:62ch;margin:10px 0 0;color:#fde7ee}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:22px}
+.ctl label{display:grid;gap:4px;font-size:14px;color:#fde7ee}
+.ctl select{background:#fff;color:#1c1430;border-color:transparent}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:600}
+.chip i{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #fff}
+.chip[aria-pressed=false]{opacity:.5;text-decoration:line-through}
+</style>
+<header class="band"><div class="wrap">
+  <h1>Mes anniversaires multiples</h1>
+  <p>Une même date de naissance revient à des jours différents selon les calendriers du monde. Ajoutez vos proches, voyez quand tombent leurs anniversaires cette année, puis envoyez-les dans l'agenda de votre téléphone avec un rappel.</p>
+  <div class="ctl">
+    <label>Période<select id="period"></select></label>
+    <label>Afficher<select id="who"><option value="">Tous les proches</option></select></label>
+  </div>
+  <div class="chips" id="chips" aria-label="Calendriers affichés"></div>
+</div></header>
+
+<style>
+#frise{background:var(--soft)}
+.fr{position:relative;margin-top:18px}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));font-size:13px;color:var(--mute);margin-left:var(--lw);border-bottom:1px solid var(--line)}
+.months span{padding:4px 0 6px 4px;border-left:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.row{display:grid;grid-template-columns:var(--lw) minmax(0,1fr);align-items:center;min-height:44px;border-bottom:1px solid var(--line)}
+.row b{font-weight:600;font-size:14px;padding-right:8px;display:flex;gap:8px;align-items:center}
+.row b i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
+.track{position:relative;height:44px;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 1px),var(--line) calc(100%/12 - 1px) calc(100%/12))}
+.dot{position:absolute;top:50%;transform:translate(-50%,-50%);min-width:26px;height:26px;border-radius:13px;background:var(--c);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;padding:0 5px;border:2px solid var(--bg);cursor:default}
+.today{position:absolute;top:0;bottom:0;width:2px;background:var(--sun);z-index:2}
+.fr{--lw:clamp(92px,22vw,200px)}
+.legend{margin-top:12px}
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:22px}
+.next div{background:var(--bg);border-radius:12px;padding:14px 16px;border-top:6px solid var(--c)}
+.next strong{display:block;font-size:22px;font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.1}
+</style>
+<section class="band" id="frise"><div class="wrap">
+  <h2 id="friseTitle">L'année des anniversaires</h2>
+  <p class="mute" id="friseSub"></p>
+  <div class="fr" id="fr"></div>
+  <p class="small mute legend" id="sampleNote" hidden>Exemples affichés tant que votre liste est vide : ajoutez vos proches plus bas, ils disparaîtront.</p>
+  <div class="next" id="next"></div>
+</div></section>
+
+<style>
+#proches .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px;margin-top:18px}
+form.add{display:grid;gap:10px}
+form.add .r{display:flex;flex-wrap:wrap;gap:10px}
+form.add input{flex:1 1 180px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.drop.on{border-color:var(--red);background:var(--soft)}
+textarea{width:100%;min-height:120px;resize:vertical}
+ul.pl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+ul.pl li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.pl li span{flex:1 1 160px}
+ul.pl li button{min-height:40px;padding:0 12px;font-size:14px}
+.msg{font-size:14px;min-height:1.4em}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+</style>
+<section class="band" id="proches"><div class="wrap">
+  <h2>Mes proches</h2>
+  <p class="mute small" id="store">Votre liste est enregistrée sur cet appareil, pour vous seul.</p>
+  <div class="grid">
+    <div>
+      <form class="add" id="addForm">
+        <div class="r">
+          <input id="fName" placeholder="Prénom ou nom" aria-label="Prénom ou nom" required>
+          <input id="fDate" type="date" aria-label="Date de naissance" required min="1900-01-01">
+        </div>
+        <div class="btns"><button class="main" id="fSave">Ajouter</button><button type="button" id="fCancel" hidden>Annuler</button></div>
+      </form>
+      <div class="drop" id="drop" style="margin-top:18px">
+        <strong>Importer une liste</strong>
+        <span class="small mute">Collez une ligne par personne (« Amina ; 12/04/1966 », « Karim, 1992-09-03 », « Lina 25 décembre 2014 »), ou choisissez un fichier CSV, texte ou contacts (.vcf exporté de l'iPhone ou de Google Contacts). Vous pouvez aussi déposer le fichier ici.</span>
+        <textarea id="paste" aria-label="Liste à importer" placeholder="Amina ; 12/04/1966&#10;Karim ; 03/09/1992"></textarea>
+        <div class="btns"><button type="button" id="readPaste">Analyser la liste</button><label class="small" style="display:inline-flex;align-items:center;gap:8px">Fichier <input type="file" id="file" accept=".csv,.txt,.vcf,text/csv,text/plain,text/vcard"></label></div>
+        <div class="msg" id="impMsg" role="status"></div>
+        <div id="impPrev"></div>
+      </div>
+    </div>
+    <div>
+      <ul class="pl" id="plist"></ul>
+      <div class="btns" style="margin-top:12px"><button type="button" id="copyList">Copier ma liste (CSV)</button></div>
+      <div class="msg" id="listMsg" role="status"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+#liste table{width:100%;border-collapse:collapse;margin-top:16px}
+#liste th{text-align:left;font-size:14px;color:var(--mute);font-weight:600;padding:8px 10px 8px 0;border-bottom:2px solid var(--ink)}
+#liste td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.cal{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.cal i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+#liste a{color:inherit}
+#liste input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--red)}
+.age{font-weight:800}
+</style>
+<section class="band" id="liste"><div class="wrap">
+  <h2>Tous les anniversaires de la période</h2>
+  <p class="mute small">Cochez ceux à envoyer dans l'agenda. Le lien « Google » ajoute une seule date à Google Agenda.</p>
+  <div class="btns" style="margin-top:10px"><button type="button" id="allOn">Tout cocher</button><button type="button" id="allOff">Tout décocher</button></div>
+  <table class="stack"><thead><tr><th>Agenda</th><th>Date</th><th>Proche</th><th>Calendrier</th><th>Dans ce calendrier</th><th>Âge</th><th>Ajouter</th></tr></thead><tbody id="tb"></tbody></table>
+</div></section>
+
+<style>
+#export{background:var(--redk);color:#fff}
+#export .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;margin-top:18px}
+#export label{display:flex;gap:10px;align-items:center;min-height:40px}
+#export input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--sun)}
+#export select{background:#fff;color:#1c1430}
+#export button.main{background:var(--sun);color:#1c1430;border-color:var(--sun)}
+#export ol{margin:8px 0 0;padding-left:20px}
+#export .big{font-family:"DM Serif Display",Georgia,serif;font-size:44px;line-height:1}
+#icsBox{display:none;margin-top:14px}#icsBox textarea{background:#fff;color:#1c1430;font-size:13px}
+#export .msg{color:#fde7ee}
+</style>
+<section class="band" id="export"><div class="wrap">
+  <h2>Envoyer dans l'agenda du téléphone</h2>
+  <div class="grid">
+    <div>
+      <div><span class="big" id="nbEv">0</span> anniversaires à exporter</div>
+      <label>Sur <select id="years"><option value="1">1 an</option><option value="2">2 ans</option><option value="3" selected>3 ans</option><option value="5">5 ans</option></select></label>
+      <strong style="display:block;margin-top:10px">Rappels</strong>
+      <label><input type="checkbox" id="r0" checked> Le jour même à 9 h</label>
+      <label><input type="checkbox" id="r1" checked> La veille à 9 h</label>
+      <label><input type="checkbox" id="r7"> Une semaine avant</label>
+    </div>
+    <div>
+      <div class="btns"><button class="main" id="dl">Télécharger le fichier agenda (.ics)</button><button type="button" id="cp">Copier le contenu .ics</button></div>
+      <div class="msg" id="dlMsg" role="status"></div>
+      <div id="icsBox"><textarea id="icsText" readonly aria-label="Contenu du fichier agenda"></textarea></div>
+      <p style="margin:14px 0 0"><strong>iPhone :</strong></p>
+      <ol><li>Ouvrez le fichier téléchargé (Fichiers ou Safari).</li><li>Touchez « Ajouter tout » et choisissez un calendrier, par exemple « Anniversaires ».</li></ol>
+      <p style="margin:12px 0 0"><strong>Android :</strong></p>
+      <ol><li>Sur un ordinateur, ouvrez Google Agenda, puis Paramètres, Importer et exporter.</li><li>Importez le fichier : les dates arrivent sur le téléphone. Google applique ses propres notifications par défaut.</li></ol>
+    </div>
+  </div>
+  <p class="small" style="margin-top:20px;color:#fde7ee">Les dates lunaires (hégirien, hébraïque, chinois) changent chaque année : l'export couvre donc chaque année une par une, avec la bonne date. Pour le calendrier hégirien, le calcul suit le calendrier Umm al-Qura ; selon votre pays, la date réelle peut varier d'un jour avec l'observation de la lune.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CALS=[
+ {id:'gregory',name:'Grégorien',short:'Grégorien',c:'#b3123f'},
+ {id:'islamic-umalqura',name:'Hégirien (musulman)',short:'Hégirien',c:'#0b7a8a'},
+ {id:'hebrew',name:'Hébraïque',short:'Hébraïque',c:'#2456c7'},
+ {id:'chinese',name:'Chinois',short:'Chinois',c:'#e8590c'},
+ {id:'persian',name:'Persan',short:'Persan',c:'#7b3fbf'},
+ {id:'indian',name:'Indien (Saka)',short:'Indien',c:'#b07d00'},
+ {id:'ethiopic',name:'Éthiopien',short:'Éthiopien',c:'#2f7d32'},
+ {id:'coptic',name:'Copte',short:'Copte',c:'#7a4b2a'},
+ {id:'julian',name:'Julien / amazigh',short:'Julien',c:'#c2255c'}];
+const CMAP=Object.fromEntries(CALS.map(c=>[c.id,c]));
+const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const ANIM=['du Rat','du Bœuf','du Tigre','du Lièvre','du Dragon','du Serpent','du Cheval','de la Chèvre','du Singe','du Coq','du Chien','du Cochon'];
+const SAMPLE=[{id:'ex1',name:'Amina (exemple)',birth:'1966-04-12'},{id:'ex2',name:'Karim (exemple)',birth:'1992-09-03'},{id:'ex3',name:'Lina (exemple)',birth:'2014-12-25'}];
+
+/* ---------- dates ---------- */
+const DAY=864e5;
+const utc=(y,m,d)=>new Date(Date.UTC(y,m-1,d,12));
+const iso=d=>d.toISOString().slice(0,10);
+const now=new Date();const TODAY=utc(now.getFullYear(),now.getMonth()+1,now.getDate());
+const fmts={};
+function parts(cal,d){
+  if(cal==='julian'){const j=Math.floor(d.getTime()/DAY+2440587.5);let c=j+32082,dd=Math.floor((4*c+3)/1461),e=c-Math.floor(1461*dd/4),m=Math.floor((5*e+2)/153);return{m:String(m+3>12?m-9:m+3),d:Math.floor(e-Math.floor((153*m+2)/5)+1),y:dd-4800+Math.floor(m/10)};}
+  const f=fmts[cal]||(fmts[cal]=new Intl.DateTimeFormat('en-US-u-ca-'+cal,{timeZone:'UTC',year:'numeric',month:cal==='hebrew'?'long':'numeric',day:'numeric'}));
+  const o={};for(const p of f.formatToParts(d))o[p.type]=p.value;
+  return{m:o.month,d:+o.day,y:+(o.relatedYear||o.year)};
+}
+const ffr={};
+function label(cal,d,p){
+  if(cal==='gregory')return d.toLocaleDateString('fr-FR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'});
+  if(cal==='chinese'){const leap=/bis/.test(p.m);return `${p.d}e jour du ${leap?'mois intercalaire ':''}${parseInt(p.m)}e mois, année ${ANIM[((p.y-4)%12+12)%12]}`;}
+  if(cal==='julian')return `${p.d} ${MOIS[+p.m-1]} ${p.y} julien · an amazigh ${p.y+950}`;
+  const f=ffr[cal]||(ffr[cal]=new Intl.DateTimeFormat('fr-FR-u-ca-'+cal,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}));
+  return f.format(d);
+}
+function alts(cal,p){
+  const a=[];const m=p.m;
+  if(cal==='hebrew'){if(m==='Adar')a.push('Adar II');if(m==='Adar I'||m==='Adar II')a.push('Adar');}
+  if(cal==='chinese'&&/bis/.test(m))a.push(String(parseInt(m)));
+  const out=[[m,p.d],...a.map(x=>[x,p.d])];
+  if(p.d>=29)for(const [x] of [[m],...a.map(x=>[x])]){out.push([x,p.d-1]);if(p.d===30)out.push([x,28]);}
+  if(p.d===6&&(cal==='ethiopic'||cal==='coptic')&&m==='13')out.push(['13',5]);
+  return out;
+}
+// table jour -> clé, construite une fois par fenêtre
+let IDX={key:''};
+function index(start,end){
+  const k=iso(start)+iso(end);if(IDX.key===k)return IDX;
+  const by={};for(const c of CALS)by[c.id]={};
+  for(let t=start.getTime();t<=end.getTime();t+=DAY){const d=new Date(t);
+    for(const c of CALS){const p=parts(c.id,d);(by[c.id][p.m+'|'+p.d]||(by[c.id][p.m+'|'+p.d]=[])).push([d,p]);}}
+  IDX={key:k,by};return IDX;
+}
+function occurrences(people,start,end,cals){
+  const {by}=index(start,end);const out=[];
+  for(const pr of people){const b=utc(...pr.birth.split('-').map(Number));
+    for(const cal of cals){const bp=parts(cal,b);
+      // une occurrence par année du calendrier : on prend la meilleure correspondance par année
+      const seen=new Map();
+      alts(cal,bp).forEach(([m,d],rank)=>{for(const [dt,p] of by[cal][m+'|'+d]||[]){if(dt<b)continue;if(!seen.has(p.y)||seen.get(p.y).rank>rank)seen.set(p.y,{dt,p,rank});}});
+      for(const {dt,p,rank} of seen.values())out.push({person:pr,cal,date:dt,lab:label(cal,dt,p),age:p.y-bp.y,adj:rank>0,key:pr.id+'|'+cal+'|'+iso(dt)});}}
+  return out.sort((a,b)=>a.date-b.date||CALS.findIndex(c=>c.id===a.cal)-CALS.findIndex(c=>c.id===b.cal));
+}
+
+/* ---------- état ---------- */
+let people=[];let usingSample=true;let on=new Set(CALS.map(c=>c.id));let off=new Set();let editId=null;
+let store=null;// {save(p),del(id)}
+function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){return null}}
+const prefs=ls('ma-prefs')||{};if(prefs.on)on=new Set(prefs.on);
+const savePrefs=()=>ls('ma-prefs',{on:[...on],period:$('period').value,years:$('years').value,r:[ $('r0').checked,$('r1').checked,$('r7').checked]});
+
+function period(){
+  const v=$('period').value;
+  if(v==='next')return[TODAY,new Date(TODAY.getTime()+364*DAY),'les 12 prochains mois'];
+  const y=+v;return[utc(y,1,1),utc(y,12,31),'l’année '+y];
+}
+function shown(){return usingSample?SAMPLE:people}
+
+/* ---------- rendu ---------- */
+function renderChips(){
+  $('chips').innerHTML=CALS.map(c=>`<button type="button" class="chip" style="--c:${c.c}" data-c="${c.id}" aria-pressed="${on.has(c.id)}"><i></i>${c.name}</button>`).join('');
+}
+function renderWho(){
+  const v=$('who').value;
+  $('who').innerHTML='<option value="">Tous les proches</option>'+shown().map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  if(shown().some(p=>p.id===v))$('who').value=v;
+}
+let OCC=[];
+function render(){
+  const [s,e,txt]=period();const cals=CALS.filter(c=>on.has(c.id)).map(c=>c.id);
+  const who=$('who').value;const ppl=shown().filter(p=>!who||p.id===who);
+  OCC=occurrences(ppl,s,e,cals);
+  $('sampleNote').hidden=!usingSample;
+  $('friseTitle').textContent=who?`Les anniversaires de ${shown().find(p=>p.id===who).name}`:'L’année des anniversaires';
+  $('friseSub').textContent=`${OCC.length} anniversaires sur ${txt}, dans ${cals.length} calendrier${cals.length>1?'s':''}.`;
+  // frise
+  const span=e-s+DAY;const m0=s.getUTCMonth();
+  const months=Array.from({length:12},(_,i)=>MOIS[(m0+i)%12]);
+  const tpos=(TODAY-s)/span*100;
+  $('fr').innerHTML=`<div class="months">${months.map(m=>`<span>${m}</span>`).join('')}</div>`+
+   cals.map(id=>{const c=CMAP[id];const dots=OCC.filter(o=>o.cal===id).map(o=>{const ini=o.person.name.replace(/\(.*\)/,'').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();return `<span class="dot" style="left:${((o.date-s)/span*100).toFixed(2)}%" title="${esc(o.person.name)} · ${esc(o.date.toLocaleDateString('fr-FR',{timeZone:'UTC',day:'numeric',month:'long'}))} · ${esc(c.short)}${o.age>0?' · '+o.age+' ans':''}">${esc(ini)}</span>`}).join('');
+     return `<div class="row" style="--c:${c.c}"><b><i></i>${c.short}</b><div class="track">${tpos>=0&&tpos<=100?`<span class="today" style="left:${tpos}%" title="Aujourd’hui"></span>`:''}${dots}</div></div>`}).join('');
+  // prochains
+  const grp=new Map();for(const o of OCC.filter(o=>o.date>=TODAY)){const k=o.person.id+iso(o.date);if(!grp.has(k))grp.set(k,{...o,cs:[]});grp.get(k).cs.push(CMAP[o.cal].short)}const fut=[...grp.values()].slice(0,4);
+  $('next').innerHTML=fut.length?fut.map(o=>{const c=CMAP[o.cal];const n=Math.round((o.date-TODAY)/DAY);return `<div style="--c:${c.c}"><span class="small mute">${n===0?'Aujourd’hui':n===1?'Demain':'Dans '+n+' jours'} · ${o.cs.join(', ')}</span><strong>${esc(o.person.name)}</strong><span>${esc(o.date.toLocaleDateString('fr-FR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}))}${o.age>0?' · '+o.age+' ans':''}</span></div>`}).join(''):'';
+  // tableau
+  $('tb').innerHTML=OCC.map(o=>{const c=CMAP[o.cal];const d0=iso(o.date).replace(/-/g,''),d1=iso(new Date(o.date.getTime()+DAY)).replace(/-/g,'');
+    const g=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title(o))}&dates=${d0}/${d1}&details=${encodeURIComponent(o.lab)}`;
+    return `<tr><td><input type="checkbox" data-k="${esc(o.key)}" ${off.has(o.key)?'':'checked'} aria-label="Exporter"></td><td>${esc(o.date.toLocaleDateString('fr-FR',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</td><td>${esc(o.person.name)}</td><td><span class="cal" style="--c:${c.c}"><i></i>${c.short}</span></td><td>${esc(o.lab)}${o.adj?' <span class="small mute">(jour le plus proche : cette date n’existe pas cette année)</span>':''}</td><td class="age">${o.age>0?o.age+' ans':'naissance'}</td><td><a href="${g}" target="_blank" rel="noopener">Google</a></td></tr>`}).join('')||'<tr><td colspan="7" class="mute">Aucun anniversaire sur cette période.</td></tr>';
+  renderList();countExport();
+}
+function title(o){return `🎂 ${o.person.name}${o.age>0?' — '+o.age+' ans':''} (${CMAP[o.cal].short})`}
+function renderList(){
+  $('plist').innerHTML=usingSample?'<li class="mute">Aucun proche pour l’instant. Les exemples restent affichés jusqu’au premier ajout.</li>':
+    people.slice().sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(p=>`<li><span><strong>${esc(p.name)}</strong> · ${esc(utc(...p.birth.split('-').map(Number)).toLocaleDateString('fr-FR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}))}</span><button type="button" data-ed="${esc(p.id)}">Modifier</button><button type="button" data-del="${esc(p.id)}">Retirer</button></li>`).join('');
+}
+
+/* ---------- import ---------- */
+const MN={janvier:1,janv:1,fevrier:2,février:2,fevr:2,févr:2,mars:3,avril:4,avr:4,mai:5,juin:6,juillet:7,juil:7,aout:8,août:8,septembre:9,sept:9,octobre:10,oct:10,novembre:11,nov:11,decembre:12,décembre:12,dec:12,déc:12,january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+function valid(y,m,d){const t=utc(y,m,d);return y>=1900&&t<=new Date(TODAY.getTime()+DAY)&&t.getUTCMonth()===m-1&&t.getUTCDate()===d}
+function parseLine(line){
+  let m,y,mo,d,rest;
+  if(m=line.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/)){y=+m[1];mo=+m[2];d=+m[3]}
+  else if(m=line.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/)){d=+m[1];mo=+m[2];y=+m[3]}
+  else if(m=line.match(/(\d{1,2})(?:er)?\s+([a-zéûôA-ZÉ]+)\.?\s+(\d{4})/)){d=+m[1];mo=MN[m[2].toLowerCase()];y=+m[3]}
+  if(!m||!mo||!valid(y,mo,d))return null;
+  rest=line.replace(m[0],' ').replace(/["']/g,' ').split(/[;,\t|]/).map(s=>s.trim()).filter(s=>s&&!/^(n[ée]e?|le|date|naissance)$/i.test(s)).join(' ').replace(/\s+[-–]\s*$/,'').replace(/^\s*[-–]\s+/,'').replace(/\s{2,}/g,' ').trim();
+  return{name:rest||'Sans nom',birth:`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`};
+}
+function parseVcf(txt){
+  const out=[],bad=[];txt=txt.replace(/\r?\n[ \t]/g,'');
+  for(const card of txt.split(/BEGIN:VCARD/i).slice(1)){
+    const fn=(card.match(/^FN[^:]*:(.*)$/mi)||[])[1];const n=(card.match(/^N[^:]*:(.*)$/mi)||[])[1];
+    const name=(fn||(n?n.split(';').slice(0,2).reverse().join(' '):'')||'Sans nom').replace(/\\,/g,',').trim();
+    const b=(card.match(/^BDAY[^:]*:(.*)$/mi)||[])[1];if(!b)continue;
+    const m=b.trim().match(/^(\d{4})-?(\d{2})-?(\d{2})/);
+    if(m&&valid(+m[1],+m[2],+m[3]))out.push({name,birth:`${m[1]}-${m[2]}-${m[3]}`});else bad.push(name+' (année de naissance absente)');
+  }return{out,bad};
+}
+let pending=[];
+function preview(found,bad){
+  const known=new Set(people.map(p=>p.name.toLowerCase()+'|'+p.birth));
+  pending=found.filter(p=>!known.has(p.name.toLowerCase()+'|'+p.birth));
+  const dup=found.length-pending.length;
+  $('impMsg').textContent=`${pending.length} proche${pending.length>1?'s':''} reconnu${pending.length>1?'s':''}${dup?`, ${dup} déjà dans la liste`:''}${bad.length?`, ${bad.length} ligne${bad.length>1?'s':''} ignorée${bad.length>1?'s':''}`:''}.`;
+  $('impPrev').innerHTML=(pending.length?`<ul class="pl">${pending.slice(0,50).map(p=>`<li><span>${esc(p.name)} · ${esc(p.birth.split('-').reverse().join('/'))}</span></li>`).join('')}</ul>${pending.length>50?`<p class="small mute">… et ${pending.length-50} autres.</p>`:''}<div class="btns" style="margin-top:10px"><button type="button" class="main" id="impOk">Ajouter ${pending.length} proche${pending.length>1?'s':''}</button><button type="button" id="impNo">Annuler</button></div>`:'')+
+   (bad.length?`<p class="small mute">Ignorées : ${bad.slice(0,8).map(esc).join(' · ')}${bad.length>8?' …':''}</p>`:'');
+}
+function parseText(txt,isVcf){
+  if(isVcf||/BEGIN:VCARD/i.test(txt)){const r=parseVcf(txt);preview(r.out,r.bad);return;}
+  const found=[],bad=[];
+  for(const l of txt.split(/\r?\n/)){if(!l.trim())continue;const p=parseLine(l);if(p)found.push(p);else if(!/nom|name|date/i.test(l))bad.push(l.trim().slice(0,40));}
+  preview(found,bad);
+}
+
+/* ---------- stockage ---------- */
+const uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function setPeople(list){people=list;usingSample=!people.length;renderWho();render();}
+async function add(list){
+  for(const p of list){const o={id:p.id||uid(),name:p.name.slice(0,80),birth:p.birth};
+    const i=people.findIndex(x=>x.id===o.id);if(i>=0)people[i]=o;else people.push(o);
+    await store.save(o);}
+  setPeople(people.slice());
+}
+async function del(id){people=people.filter(p=>p.id!==id);await store.del(id);setPeople(people.slice());}
+const local={save:async()=>ls('ma-proches',people),del:async()=>ls('ma-proches',people)};
+store=local;
+setPeople(ls('ma-proches')||[]);
+(async()=>{
+  try{
+    const db=await window.claude?.use?.('db');const user=await window.claude?.use?.('user');
+    if(!db||!user)return;const id=await user.id();if(!id)return;
+    const col='data/users/'+id+'/proches';
+    store={save:o=>db.doc(col+'/'+o.id).set(o),del:i=>db.doc(col+'/'+i).delete()};
+    $('store').textContent='Votre liste est enregistrée pour vous seul et vous suit sur tous vos appareils.';
+    let first=true;
+    db.collection(col).onSnapshot(snap=>{
+      const list=snap.docs.map(d=>d.data()).filter(p=>p&&p.birth);
+      if(first){first=false;const loc=ls('ma-proches')||[];if(!snap.metadata?.fromCache&&loc.length){const have=new Set(list.map(p=>p.id));const miss=loc.filter(p=>!have.has(p.id));miss.forEach(p=>store.save(p));list.push(...miss);}}
+      if(editId===null)setPeople(list.map(p=>({id:p.id,name:p.name,birth:p.birth})));
+    },()=>{});
+  }catch(e){}
+})();
+
+/* ---------- export ---------- */
+function exportList(){
+  const n=+$('years').value;const [s]=period();const e=new Date(utc(s.getUTCFullYear()+n,s.getUTCMonth()+1,s.getUTCDate()).getTime()-DAY);
+  const cals=CALS.filter(c=>on.has(c.id)).map(c=>c.id);const who=$('who').value;
+  const ppl=shown().filter(p=>!who||p.id===who);
+  const all=occurrences(ppl,s,e,cals);
+  const firstYearEnd=period()[1];
+  return all.filter(o=>!(o.date<=firstYearEnd&&off.has(o.key)));
+}
+function countExport(){if(!usingSample){$('nbEv').textContent=exportList().length}else $('nbEv').textContent='0';}
+function ics(list){
+  const st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+  const al=[];if($('r0').checked)al.push(['PT9H','Aujourd’hui']);if($('r1').checked)al.push(['-PT15H','Demain']);if($('r7').checked)al.push(['-P6DT15H','Dans une semaine']);
+  const fold=s=>{const o=[];let b=s;while(b.length>72){o.push(b.slice(0,72));b=' '+b.slice(72)}o.push(b);return o.join('\r\n')};
+  const tx=s=>s.replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mes anniversaires multiples//FR','CALSCALE:GREGORIAN','X-WR-CALNAME:Anniversaires multiples'];
+  for(const o of list){const d0=iso(o.date).replace(/-/g,''),d1=iso(new Date(o.date.getTime()+DAY)).replace(/-/g,'');
+    L.push('BEGIN:VEVENT','UID:'+o.key.replace(/[^\w|-]/g,'')+'@anniversaires-multiples','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+d0,'DTEND;VALUE=DATE:'+d1,fold('SUMMARY:'+tx(title(o))),fold('DESCRIPTION:'+tx(`Anniversaire selon le calendrier ${CMAP[o.cal].name} : ${o.lab.replace(/\.$/,'')}.`)),'TRANSP:TRANSPARENT');
+    for(const [t,w] of al)L.push('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:'+t,fold('DESCRIPTION:'+tx(`${w} : anniversaire de ${o.person.name} (${CMAP[o.cal].short})`)),'END:VALARM');
+    L.push('END:VEVENT');}
+  L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n';
+}
+
+/* ---------- événements ---------- */
+(function initPeriod(){const y=TODAY.getUTCFullYear();$('period').innerHTML=`<option value="next">Les 12 prochains mois</option>`+[y,y+1,y+2].map(x=>`<option value="${x}">Année ${x}</option>`).join('');
+  if(prefs.period&&[...$('period').options].some(o=>o.value===prefs.period))$('period').value=prefs.period;
+  if(prefs.years)$('years').value=prefs.years;if(prefs.r){$('r0').checked=prefs.r[0];$('r1').checked=prefs.r[1];$('r7').checked=prefs.r[2];}})();
+renderChips();renderWho();render();
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.c;if(on.has(id)){if(on.size>1)on.delete(id)}else on.add(id);renderChips();savePrefs();render();});
+$('period').addEventListener('change',()=>{savePrefs();render()});
+$('who').addEventListener('change',render);
+for(const id of ['years','r0','r1','r7'])$(id).addEventListener('change',()=>{savePrefs();countExport()});
+$('tb').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;e.target.checked?off.delete(k):off.add(k);countExport();});
+$('allOn').onclick=()=>{off.clear();render()};$('allOff').onclick=()=>{OCC.forEach(o=>off.add(o.key));render()};
+$('addForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('fName').value.trim();const birth=$('fDate').value;
+  if(!name||!/^\d{4}-\d{2}-\d{2}$/.test(birth)||!valid(...birth.split('-').map(Number))){$('listMsg').textContent='Vérifiez le nom et la date de naissance.';return;}
+  const id=editId;editId=null;await add([{id,name,birth}]);$('fName').value='';$('fDate').value='';$('fSave').textContent='Ajouter';$('fCancel').hidden=true;$('listMsg').textContent=id?'Modification enregistrée.':`${name} ajouté·e.`;});
+$('fCancel').onclick=()=>{editId=null;$('fName').value='';$('fDate').value='';$('fSave').textContent='Ajouter';$('fCancel').hidden=true;};
+$('plist').addEventListener('click',async e=>{const ed=e.target.dataset.ed,dl=e.target.dataset.del;
+  if(ed){const p=people.find(x=>x.id===ed);editId=ed;$('fName').value=p.name;$('fDate').value=p.birth;$('fSave').textContent='Enregistrer';$('fCancel').hidden=false;$('fName').focus();}
+  if(dl){if(e.target.dataset.sure){const p=people.find(x=>x.id===dl);await del(dl);$('listMsg').textContent=`${p?p.name:'Proche'} retiré·e.`;}else{e.target.dataset.sure='1';e.target.textContent='Confirmer';setTimeout(()=>{if(e.target.isConnected){delete e.target.dataset.sure;e.target.textContent='Retirer'}},4000);}}});
+$('readPaste').onclick=()=>parseText($('paste').value,false);
+async function readFile(f){if(!f)return;if(f.size>2e6){$('impMsg').textContent='Fichier trop gros (2 Mo au plus).';return;}const t=await f.text();parseText(t,/\.vcf$/i.test(f.name));}
+$('file').addEventListener('change',e=>readFile(e.target.files[0]));
+const dz=$('drop');['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,()=>dz.classList.remove('on')));
+dz.addEventListener('drop',e=>{e.preventDefault();readFile(e.dataTransfer.files[0])});
+$('impPrev').addEventListener('click',async e=>{if(e.target.id==='impOk'){const n=pending.length;await add(pending);pending=[];$('impPrev').innerHTML='';$('paste').value='';$('impMsg').textContent=`${n} proche${n>1?'s':''} ajouté${n>1?'s':''}.`;}
+  if(e.target.id==='impNo'){pending=[];$('impPrev').innerHTML='';$('impMsg').textContent='';}});
+$('copyList').onclick=async()=>{const t='Nom;Date de naissance\n'+people.map(p=>`${p.name};${p.birth.split('-').reverse().join('/')}`).join('\n');try{await navigator.clipboard.writeText(t);$('listMsg').textContent='Liste copiée.'}catch(e){$('listMsg').textContent='La copie a été refusée par le navigateur.'}};
+function needReal(){if(usingSample){$('dlMsg').textContent='Ajoutez d’abord vos proches : les exemples ne sont pas exportés.';return true}return false}
+$('dl').onclick=async()=>{if(needReal())return;const list=exportList();if(!list.length){$('dlMsg').textContent='Rien à exporter.';return}
+  const txt=ics(list);const name='anniversaires-multiples.ics';
+  try{const d=await window.claude?.use?.('downloads');if(d){await d.save({filename:name,data:new Blob([txt],{type:'text/calendar'})});$('dlMsg').textContent=`Fichier prêt : ${list.length} anniversaires.`;return;}}catch(e){}
+  if(!window.claude){try{const u=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);$('dlMsg').textContent=`Fichier prêt : ${list.length} anniversaires.`;return;}catch(e){}}
+  $('icsText').value=txt;$('icsBox').style.display='block';$('dlMsg').textContent='Le téléchargement n’est pas possible ici : copiez le texte ci-dessous dans un fichier nommé anniversaires-multiples.ics.';};
+$('cp').onclick=async()=>{if(needReal())return;const txt=ics(exportList());$('icsText').value=txt;$('icsBox').style.display='block';try{await navigator.clipboard.writeText(txt);$('dlMsg').textContent='Contenu copié.'}catch(e){$('dlMsg').textContent='Copie refusée : sélectionnez le texte ci-dessous.'}};
+addEventListener('claude:export',e=>e.detail.setRows('#tb',OCC.map(o=>({'Date':iso(o.date),'Proche':o.person.name,'Calendrier':CMAP[o.cal].name,'Dans ce calendrier':o.lab,'Âge':o.age}))));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#fName,#fDate,#paste').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
