@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mes anniversaires multiples</title>
-<meta name="claude:search" content="Calculateur d'anniversaires selon neuf calendriers du monde : grégorien, hégirien, hébraïque, chinois, persan, indien, éthiopien, copte et julien/amazigh. On importe une liste de dates de naissance de proches (copier-coller, CSV ou contacts vCard), on voit sur une frise de l'année quand tombe chaque anniversaire, puis on exporte les dates avec rappels vers l'agenda de l'iPhone ou d'Android (.ics, Google Agenda).">
+<meta name="claude:search" content="Calculateur d'anniversaires selon neuf calendriers du monde : grégorien, hégirien, hébraïque, chinois, persan, indien, éthiopien, copte et julien/amazigh, plus la fête de chaque prénom. On importe une liste de dates de naissance de proches (copier-coller, CSV ou contacts vCard), on voit sur une frise de l'année quand tombe chaque anniversaire, puis on exporte les dates avec rappels vers l'agenda de l'iPhone ou d'Android (.ics, Google Agenda).">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;600;800&display=swap">
 <style>
@@ -45,7 +45,7 @@ header p{max-width:62ch;margin:10px 0 0;color:#fde7ee}
 </style>
 <header class="band"><div class="wrap">
   <h1>Mes anniversaires multiples</h1>
-  <p>Une même date de naissance revient à des jours différents selon les calendriers du monde. Ajoutez vos proches, voyez quand tombent leurs anniversaires cette année, puis envoyez-les dans l'agenda de votre téléphone avec un rappel.</p>
+  <p>Une même date de naissance revient à des jours différents selon les calendriers du monde. Ajoutez vos proches avec tous leurs prénoms, voyez quand tombent leurs anniversaires et leurs fêtes cette année, puis envoyez-les dans l'agenda de votre téléphone avec un rappel.</p>
   <div class="ctl">
     <label>Période<select id="period"></select></label>
     <label>Afficher<select id="who"><option value="">Tous les proches</option></select></label>
@@ -90,6 +90,11 @@ ul.pl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 ul.pl li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 ul.pl li span{flex:1 1 160px}
 ul.pl li button{min-height:40px;padding:0 12px;font-size:14px}
+fieldset.pick{flex:1 1 100%;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:6px 0;display:flex;flex-wrap:wrap;gap:4px 14px}
+fieldset.pick legend{font-size:14px;font-weight:600;padding:0 4px}
+fieldset.pick label{display:inline-flex;align-items:center;gap:6px;min-height:40px;font-size:15px}
+fieldset.pick input[type=radio]{width:20px;height:20px;min-height:0;accent-color:var(--red)}
+fieldset.pick .libre{width:90px;min-height:36px;padding:4px 8px}
 .msg{font-size:14px;min-height:1.4em}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
 </style>
@@ -100,9 +105,11 @@ ul.pl li button{min-height:40px;padding:0 12px;font-size:14px}
     <div>
       <form class="add" id="addForm">
         <div class="r">
-          <input id="fName" placeholder="Prénom ou nom" aria-label="Prénom ou nom" required>
+          <input id="fName" placeholder="Nom affiché (ex. Jean Dupont)" aria-label="Nom affiché" required>
+          <input id="fPren" placeholder="Prénoms (ex. Jean Bernard Marie)" aria-label="Prénoms, séparés par des espaces">
           <input id="fDate" type="date" aria-label="Date de naissance" required min="1900-01-01">
         </div>
+        <div id="fPick"></div>
         <div class="btns"><button class="main" id="fSave">Ajouter</button><button type="button" id="fCancel" hidden>Annuler</button></div>
       </form>
       <div class="drop" id="drop" style="margin-top:18px">
@@ -188,11 +195,55 @@ const CALS=[
  {id:'indian',name:'Indien (Saka)',short:'Indien',c:'#b07d00'},
  {id:'ethiopic',name:'Éthiopien',short:'Éthiopien',c:'#2f7d32'},
  {id:'coptic',name:'Copte',short:'Copte',c:'#7a4b2a'},
- {id:'julian',name:'Julien / amazigh',short:'Julien',c:'#c2255c'}];
+ {id:'julian',name:'Julien / amazigh',short:'Julien',c:'#c2255c'},
+ {id:'fete',name:'Fête du prénom',short:'Fête',c:'#d9480f'}];
 const CMAP=Object.fromEntries(CALS.map(c=>[c.id,c]));
+const RCALS=CALS.filter(c=>c.id!=='fete');
+/* Fêtes des prénoms : calendrier « Super Prénom » (données INSEE enrichies, data.gouv.fr, Licence Ouverte) */
+const NAMES=[["Aaron","06-22"],["Abel","08-05"],["Adam","06-17"],["Adrien","09-08"],["Adèle","12-24"],["Agathe","02-05"],["Agnès","01-21"],["Alain","09-09"],["Alba","06-17"],["Alban","06-22"],["Albert","11-15"],["Alexandra","03-20"],["Alexandre","04-22"],["Alexis","02-17"],["Alfred","08-15"],["Alice","12-16"],["Alienor","07-01"],["Aline","10-20"],["Alix","01-09"],["Alma","10-25"],["Amandine","07-09"],["Ambre","12-07"],["Amélie","09-19"],["Anais","07-26"],["André","11-30"],["Andrée","11-30"],["Anna","07-26"],["Anne","07-26"],["Anne-Marie","07-26"],["Anne-Sophie","05-25"],["Annie","07-26"],["Anthony","06-13"],["Antoine","06-13"],["Apolline","02-09"],["Armand","12-23"],["Arnaud","02-10"],["Arthur","11-15"],["Audrey","06-23"],["Auguste","08-28"],["Augustin","08-28"],["Aurélie","10-15"],["Axel","03-21"],["Baptiste","06-24"],["Basile","01-02"],["Benjamin","03-31"],["Benoît","07-11"],["Berenice","02-04"],["Bernadette","02-18"],["Bernard","08-20"],["Blanche","10-03"],["Brice","11-13"],["Brieuc","05-01"],["Brigitte","07-23"],["Bruno","10-06"],["Béatrice","02-13"],["Camille","03-03"],["Capucine","10-05"],["Caroline","07-17"],["Catherine","11-25"],["Celeste","10-14"],["Charles","11-04"],["Charlotte","07-17"],["Chloé","07-13"],["Christelle","07-24"],["Christian","11-12"],["Christiane","12-15"],["Christine","07-24"],["Christophe","07-25"],["Clara","08-11"],["Claude","02-15"],["Claudine","02-15"],["Clémence","03-21"],["Clément","11-23"],["Colette","03-06"],["Constance","04-08"],["Corentin","12-12"],["Corinne","05-18"],["Cyril","03-18"],["Cécile","11-22"],["Cédric","01-07"],["Céline","10-21"],["César","04-15"],["Damien","09-26"],["Daniel","12-11"],["Danielle","12-11"],["David","12-29"],["Delphine","11-26"],["Denis","10-09"],["Denise","05-15"],["Diane","06-09"],["Didier","05-23"],["Dominique","08-08"],["Dylan","09-03"],["Eden","05-26"],["Edmond","11-20"],["Elena","08-18"],["Eleonore","06-25"],["Elisabeth","11-17"],["Elise","11-17"],["Elsa","11-17"],["Emilien","11-12"],["Emma","04-19"],["Emmanuel","12-25"],["Enora","10-14"],["Enzo","03-20"],["Ernest","11-07"],["Erwan","05-19"],["Ethan","08-19"],["Eugène","07-13"],["Eva","09-06"],["Fabien","01-20"],["Fanny","12-26"],["Faustine","02-15"],["Fernand","06-27"],["Flore","11-24"],["Florence","12-01"],["Florian","05-04"],["Francine","03-09"],["Francis","10-04"],["Franck","10-04"],["François","10-04"],["Françoise","03-09"],["Frédéric","07-18"],["Félix","02-12"],["Gabin","10-19"],["Gabriel","09-29"],["Gabrielle","09-29"],["Garance","10-17"],["Gaspard","12-28"],["Gaston","02-06"],["Gaëlle","12-17"],["Geneviève","01-03"],["Georges","04-23"],["Georgette","02-15"],["Germaine","06-15"],["Gilbert","02-04"],["Gilles","09-01"],["Ginette","01-03"],["Grégory","09-03"],["Guillaume","01-10"],["Gustave","10-07"],["Guy","06-12"],["Gwenaëlle","11-03"],["Gérard","10-03"],["Heloise","02-11"],["Henri","07-13"],["Henriette","07-13"],["Hervé","06-17"],["Hippolyte","08-13"],["Hugo","04-01"],["Hugues","04-01"],["Huguette","04-01"],["Hélène","08-18"],["Inès","09-10"],["Iris","09-04"],["Irène","04-05"],["Isabelle","02-22"],["Isidore","04-04"],["Jacqueline","02-08"],["Jacques","07-25"],["Jade","06-29"],["Jean","06-24"],["Jean-Baptiste","06-24"],["Jean-Charles","11-04"],["Jean-Christophe","07-25"],["Jean-Claude","02-15"],["Jean-François","10-04"],["Jean-Jacques","07-25"],["Jean-Louis","08-25"],["Jean-Luc","10-18"],["Jean-Marc","04-25"],["Jean-Marie","08-15"],["Jean-Michel","09-29"],["Jean-Paul","06-29"],["Jean-Philippe","05-03"],["Jean-Pierre","06-29"],["Jean-Yves","05-19"],["Jeanne","05-30"],["Jeannine","05-30"],["Jonathan","03-01"],["Jordan","02-13"],["Joseph","03-19"],["Josephine","03-19"],["Josette","03-19"],["Josiane","03-19"],["Joëlle","07-13"],["Jules","04-12"],["Julia","04-08"],["Julie","04-08"],["Julien","08-02"],["Juliette","07-30"],["Justine","03-12"],["Jérémy","09-11"],["Jérôme","09-30"],["Karine","11-07"],["Kevin","06-03"],["Laetitia","08-18"],["Laura","10-19"],["Laure","08-10"],["Laurence","08-10"],["Laurent","08-10"],["Lena","10-19"],["Liam","11-03"],["Liliane","07-27"],["Lina","09-23"],["Lionel","11-10"],["Lola","09-15"],["Lou","03-15"],["Louis","08-25"],["Louise","03-15"],["Loïc","08-25"],["Lucas","10-18"],["Lucie","12-13"],["Lucien","01-08"],["Lucienne","01-08"],["Ludovic","08-25"],["Luna","04-19"],["Léa","03-22"],["Léo","11-10"],["Léon","11-10"],["Léonard","11-06"],["Léonie","01-10"],["Léopold","11-15"],["Madeleine","07-22"],["Maeva","03-14"],["Malo","11-15"],["Manon","08-15"],["Marc","04-25"],["Marcel","01-16"],["Marcelle","01-31"],["Margaux","11-16"],["Marguerite","11-16"],["Marie","08-15"],["Marie-Christine","07-24"],["Marie-Claire","08-11"],["Marie-Claude","02-15"],["Marie-France","03-09"],["Marie-Françoise","03-09"],["Marie-Hélène","08-18"],["Marie-José","03-19"],["Marie-Laure","08-10"],["Marie-Louise","03-15"],["Marie-Pierre","06-29"],["Marie-Thérèse","10-01"],["Marine","07-20"],["Marion","08-15"],["Marius","01-19"],["Marthe","07-29"],["Martin","11-11"],["Martine","01-30"],["Maryse","08-15"],["Mathieu","09-21"],["Mathilde","03-14"],["Mathis","09-21"],["Matteo","09-21"],["Matthieu","09-21"],["Maurice","09-22"],["Maxime","04-14"],["Maël","05-13"],["Michel","09-29"],["Micheline","09-29"],["Michèle","09-29"],["Mila","09-16"],["Mireille","08-15"],["Monique","08-27"],["Morgan","10-22"],["Myriam","08-15"],["Mélanie","01-26"],["Nadine","09-18"],["Nathalie","07-27"],["Nathan","08-24"],["Nicolas","12-06"],["Nicole","03-06"],["Nina","01-14"],["Noah","11-10"],["Nolan","12-06"],["Nolwenn","07-06"],["Noémie","08-21"],["Noël","12-25"],["Octave","11-20"],["Océane","09-18"],["Odette","04-20"],["Odile","12-14"],["Olivia","03-05"],["Olivier","07-12"],["Pascal","05-17"],["Pascale","05-17"],["Patricia","03-13"],["Patrick","03-17"],["Paul","06-29"],["Paulette","03-26"],["Pauline","03-26"],["Philippe","05-03"],["Pierre","06-29"],["Pierrette","05-31"],["Prosper","06-25"],["Pénélope","05-05"],["Quentin","10-31"],["Raoul","07-07"],["Raphael","09-29"],["Raymond","01-07"],["Raymonde","01-07"],["Rebecca","03-23"],["René","10-19"],["Renée","10-19"],["Richard","04-03"],["Robert","04-30"],["Robin","04-30"],["Roger","12-30"],["Roland","09-15"],["Romain","02-28"],["Romane","02-28"],["Romy","10-23"],["Ronan","06-01"],["Rose","08-23"],["Roxane","09-07"],["Rémi","01-15"],["Sabrina","01-29"],["Sacha","07-05"],["Salomé","10-22"],["Samuel","08-20"],["Sandrine","04-02"],["Sarah","10-09"],["Serge","10-07"],["Simon","10-28"],["Simone","10-28"],["Simonne","10-28"],["Solange","05-10"],["Sonia","05-25"],["Sophie","05-25"],["Stéphane","12-26"],["Stéphanie","12-26"],["Suzanne","08-11"],["Sylvie","11-05"],["Sébastien","01-20"],["Tanguy","11-19"],["Thierry","07-01"],["Thomas","07-03"],["Théo","10-01"],["Thérèse","10-01"],["Timothe","01-26"],["Timothée","01-26"],["Tom","07-03"],["Tristan","11-12"],["Ulysse","04-02"],["Valentin","02-14"],["Valentine","02-14"],["Valérie","04-28"],["Vanessa","02-04"],["Victoire","11-15"],["Victor","07-21"],["Victoria","11-15"],["Vincent","01-22"],["Virginie","01-07"],["Véronique","02-04"],["William","01-10"],["Xavier","12-03"],["Yann","06-24"],["Yannick","06-24"],["Yasmine","10-05"],["Yves","05-19"],["Yvette","01-13"],["Yvonne","05-19"],["Zoé","05-02"],["Édouard","01-05"],["Élodie","10-22"],["Émile","05-22"],["Émilie","09-19"],["Éric","05-18"],["Étienne","12-26"]];
+const MOISL=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const NMAP=new Map(NAMES.map(([n,md])=>[norm(n),{n,md}]));
+const fmtMD=md=>{const [m,d]=md.split('-').map(Number);return (d===1?'1er':d)+' '+MOISL[m-1]};
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function suggest(p){
+  const k=norm(p),out=new Map();
+  for(const part of k.split('-'))if(part!==k&&NMAP.has(part))out.set(part,[0,NMAP.get(part)]);
+  for(const [kk,v] of NMAP){if(out.has(kk))continue;let sc=null;
+    if(k.length>=3&&kk.length>=3&&(kk.startsWith(k)||k.startsWith(kk)))sc=1+Math.abs(kk.length-k.length)/10;
+    else{const d=lev(k,kk);if(d<=2&&k.length>2)sc=d+.5}
+    if(sc!==null)out.set(kk,[sc,v]);}
+  return [...out.values()].sort((a,b)=>a[0]-b[0]).slice(0,6).map(x=>x[1]);
+}
+const cap=w=>w.split('-').map(x=>x?x[0].toUpperCase()+x.slice(1).toLowerCase():x).join('-');
+function splitPren(s){return String(s).split(/[\s,;\/]+/).map(x=>x.trim()).filter(Boolean).map(cap)}
+function firstName(name){return splitPren(String(name).replace(/\(.*?\)/g,'')).slice(0,1)}
+function resolve(prenoms,prev){
+  const fetes=[],todo=[];
+  for(const p of prenoms){const old=(prev||[]).find(f=>norm(f.p)===norm(p));if(old){fetes.push(old);continue}
+    const hit=NMAP.get(norm(p));if(hit){fetes.push({p,md:hit.md,ref:hit.n,how:'exact'});continue}
+    todo.push(p)}
+  return {fetes,todo};
+}
+function pickHTML(todo,scope){
+  return todo.map((p,i)=>{const sg=suggest(p);const nm=`pk-${scope}-${i}`;
+    return `<fieldset class="pick" data-p="${esc(p)}"><legend>« ${esc(p)} » n’est pas dans le calendrier des fêtes. ${sg.length?'Prénoms proches :':'Aucun prénom proche.'}</legend>`+
+    sg.map((v,j)=>`<label><input type="radio" name="${nm}" value="ref|${esc(v.n)}|${v.md}"> ${esc(v.n)} · ${fmtMD(v.md)}</label>`).join('')+
+    `<label><input type="radio" name="${nm}" value="libre"> Autre date <input type="text" class="libre" placeholder="JJ/MM" inputmode="numeric" aria-label="Date de fête pour ${esc(p)}"></label>`+
+    `<label><input type="radio" name="${nm}" value="none" checked> Pas de fête</label></fieldset>`}).join('');
+}
+function readPick(root){
+  const out=[];let bad=false;
+  for(const fs of root.querySelectorAll('fieldset.pick')){const p=fs.dataset.p;const r=fs.querySelector('input[type=radio]:checked');if(!r||r.value==='none')continue;
+    if(r.value==='libre'){const m=(fs.querySelector('.libre').value||'').match(/^(\d{1,2})[\/.\- ](\d{1,2})$/);const d=m&&+m[1],mo=m&&+m[2];
+      if(!m||mo<1||mo>12||d<1||d>new Date(Date.UTC(2024,mo,0)).getUTCDate()){bad=true;continue}
+      out.push({p,md:`${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`,ref:p,how:'libre'});}
+    else{const [,ref,md]=r.value.split('|');out.push({p,md,ref,how:'choisi'})}}
+  return {fetes:out,bad};
+}
 const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const ANIM=['du Rat','du Bœuf','du Tigre','du Lièvre','du Dragon','du Serpent','du Cheval','de la Chèvre','du Singe','du Coq','du Chien','du Cochon'];
-const SAMPLE=[{id:'ex1',name:'Amina (exemple)',birth:'1966-04-12'},{id:'ex2',name:'Karim (exemple)',birth:'1992-09-03'},{id:'ex3',name:'Lina (exemple)',birth:'2014-12-25'}];
+const SAMPLE=[{id:'ex1',name:'Amina (exemple)',birth:'1966-04-12',prenoms:['Amina'],fetes:[]},{id:'ex2',name:'Bernard (exemple)',birth:'1992-09-03',prenoms:['Bernard','Louis'],fetes:[{p:'Bernard',md:'08-20',ref:'Bernard',how:'exact'},{p:'Louis',md:'08-25',ref:'Louis',how:'exact'}]},{id:'ex3',name:'Lina (exemple)',birth:'2014-12-25',prenoms:['Lina'],fetes:[{p:'Lina',md:'09-23',ref:'Lina',how:'exact'}]}];
 
 /* ---------- dates ---------- */
 const DAY=864e5;
@@ -227,15 +278,20 @@ function alts(cal,p){
 let IDX={key:''};
 function index(start,end){
   const k=iso(start)+iso(end);if(IDX.key===k)return IDX;
-  const by={};for(const c of CALS)by[c.id]={};
+  const by={};for(const c of RCALS)by[c.id]={};
   for(let t=start.getTime();t<=end.getTime();t+=DAY){const d=new Date(t);
-    for(const c of CALS){const p=parts(c.id,d);(by[c.id][p.m+'|'+p.d]||(by[c.id][p.m+'|'+p.d]=[])).push([d,p]);}}
+    for(const c of RCALS){const p=parts(c.id,d);(by[c.id][p.m+'|'+p.d]||(by[c.id][p.m+'|'+p.d]=[])).push([d,p]);}}
   IDX={key:k,by};return IDX;
 }
 function occurrences(people,start,end,cals){
   const {by}=index(start,end);const out=[];
   for(const pr of people){const b=utc(...pr.birth.split('-').map(Number));
-    for(const cal of cals){const bp=parts(cal,b);
+    for(const cal of cals){
+      if(cal==='fete'){for(const f of pr.fetes||[]){const [m,d]=f.md.split('-').map(Number);
+        for(let y=start.getUTCFullYear();y<=end.getUTCFullYear();y++){const dt=utc(y,m,d);if(dt.getUTCMonth()!==m-1||dt<start||dt>end||dt<b)continue;
+          out.push({person:pr,cal,date:dt,lab:f.how==='exact'?`Fête des ${f.ref}`:f.how==='libre'?`Fête ${/^[aeiouyhàâéèêëîïôöûü]/i.test(f.p)?'d’':'de '}${f.p} (date choisie)`:`Fête des ${f.ref}, choisie pour ${f.p}`,age:null,fete:f,key:pr.id+'|fete|'+norm(f.p)+'|'+iso(dt)});}}
+        continue;}
+      const bp=parts(cal,b);
       // une occurrence par année du calendrier : on prend la meilleure correspondance par année
       const seen=new Map();
       alts(cal,bp).forEach(([m,d],rank)=>{for(const [dt,p] of by[cal][m+'|'+d]||[]){if(dt<b)continue;if(!seen.has(p.y)||seen.get(p.y).rank>rank)seen.set(p.y,{dt,p,rank});}});
@@ -247,8 +303,8 @@ function occurrences(people,start,end,cals){
 let people=[];let usingSample=true;let on=new Set(CALS.map(c=>c.id));let off=new Set();let editId=null;
 let store=null;// {save(p),del(id)}
 function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){return null}}
-const prefs=ls('ma-prefs')||{};if(prefs.on)on=new Set(prefs.on);
-const savePrefs=()=>ls('ma-prefs',{on:[...on],period:$('period').value,years:$('years').value,r:[ $('r0').checked,$('r1').checked,$('r7').checked]});
+const prefs=ls('ma-prefs')||{};if(prefs.on){on=new Set(prefs.on);if(prefs.v!==2)on.add('fete')}
+const savePrefs=()=>ls('ma-prefs',{v:2,on:[...on],period:$('period').value,years:$('years').value,r:[ $('r0').checked,$('r1').checked,$('r7').checked]});
 
 function period(){
   const v=$('period').value;
@@ -287,13 +343,13 @@ function render(){
   // tableau
   $('tb').innerHTML=OCC.map(o=>{const c=CMAP[o.cal];const d0=iso(o.date).replace(/-/g,''),d1=iso(new Date(o.date.getTime()+DAY)).replace(/-/g,'');
     const g=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title(o))}&dates=${d0}/${d1}&details=${encodeURIComponent(o.lab)}`;
-    return `<tr><td><input type="checkbox" data-k="${esc(o.key)}" ${off.has(o.key)?'':'checked'} aria-label="Exporter"></td><td>${esc(o.date.toLocaleDateString('fr-FR',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</td><td>${esc(o.person.name)}</td><td><span class="cal" style="--c:${c.c}"><i></i>${c.short}</span></td><td>${esc(o.lab)}${o.adj?' <span class="small mute">(jour le plus proche : cette date n’existe pas cette année)</span>':''}</td><td class="age">${o.age>0?o.age+' ans':'naissance'}</td><td><a href="${g}" target="_blank" rel="noopener">Google</a></td></tr>`}).join('')||'<tr><td colspan="7" class="mute">Aucun anniversaire sur cette période.</td></tr>';
+    return `<tr><td><input type="checkbox" data-k="${esc(o.key)}" ${off.has(o.key)?'':'checked'} aria-label="Exporter"></td><td>${esc(o.date.toLocaleDateString('fr-FR',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</td><td>${esc(o.person.name)}</td><td><span class="cal" style="--c:${c.c}"><i></i>${c.short}</span></td><td>${esc(o.lab)}${o.adj?' <span class="small mute">(jour le plus proche : cette date n’existe pas cette année)</span>':''}</td><td class="age">${o.cal==='fete'?'fête':o.age>0?o.age+' ans':'naissance'}</td><td><a href="${g}" target="_blank" rel="noopener">Google</a></td></tr>`}).join('')||'<tr><td colspan="7" class="mute">Aucun anniversaire sur cette période.</td></tr>';
   renderList();countExport();
 }
-function title(o){return `🎂 ${o.person.name}${o.age>0?' — '+o.age+' ans':''} (${CMAP[o.cal].short})`}
+function title(o){if(o.cal==='fete'){const nm=o.person.name.replace(/\s*\(.*?\)/g,'');return norm(nm)===norm(o.fete.p)?`🌼 Bonne fête ${o.fete.p}`:`🌼 Bonne fête ${o.fete.p} (${nm})`}return `🎂 ${o.person.name}${o.age>0?' — '+o.age+' ans':''} (${CMAP[o.cal].short})`}
 function renderList(){
   $('plist').innerHTML=usingSample?'<li class="mute">Aucun proche pour l’instant. Les exemples restent affichés jusqu’au premier ajout.</li>':
-    people.slice().sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(p=>`<li><span><strong>${esc(p.name)}</strong> · ${esc(utc(...p.birth.split('-').map(Number)).toLocaleDateString('fr-FR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}))}</span><button type="button" data-ed="${esc(p.id)}">Modifier</button><button type="button" data-del="${esc(p.id)}">Retirer</button></li>`).join('');
+    people.slice().sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(p=>`<li><span><strong>${esc(p.name)}</strong> · ${esc(utc(...p.birth.split('-').map(Number)).toLocaleDateString('fr-FR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}))}<br><span class="small mute">${(p.fetes||[]).length?'Fête : '+p.fetes.map(f=>esc(f.p)+' '+fmtMD(f.md)+(f.how==='choisi'?' (via '+esc(f.ref)+')':'')).join(' · '):'Pas de fête du prénom'}</span></span><button type="button" data-ed="${esc(p.id)}">Modifier</button><button type="button" data-del="${esc(p.id)}">Retirer</button></li>`).join('');
 }
 
 /* ---------- import ---------- */
@@ -321,10 +377,10 @@ function parseVcf(txt){
 let pending=[];
 function preview(found,bad){
   const known=new Set(people.map(p=>p.name.toLowerCase()+'|'+p.birth));
-  pending=found.filter(p=>!known.has(p.name.toLowerCase()+'|'+p.birth));
+  pending=found.filter(p=>!known.has(p.name.toLowerCase()+'|'+p.birth)).map(p=>{const prenoms=firstName(p.name);const r=resolve(prenoms,[]);return {...p,prenoms,fetes:r.fetes,todo:r.todo}});
   const dup=found.length-pending.length;
   $('impMsg').textContent=`${pending.length} proche${pending.length>1?'s':''} reconnu${pending.length>1?'s':''}${dup?`, ${dup} déjà dans la liste`:''}${bad.length?`, ${bad.length} ligne${bad.length>1?'s':''} ignorée${bad.length>1?'s':''}`:''}.`;
-  $('impPrev').innerHTML=(pending.length?`<ul class="pl">${pending.slice(0,50).map(p=>`<li><span>${esc(p.name)} · ${esc(p.birth.split('-').reverse().join('/'))}</span></li>`).join('')}</ul>${pending.length>50?`<p class="small mute">… et ${pending.length-50} autres.</p>`:''}<div class="btns" style="margin-top:10px"><button type="button" class="main" id="impOk">Ajouter ${pending.length} proche${pending.length>1?'s':''}</button><button type="button" id="impNo">Annuler</button></div>`:'')+
+  $('impPrev').innerHTML=(pending.length?`<ul class="pl">${pending.slice(0,50).map((p,i)=>`<li data-i="${i}"><span>${esc(p.name)} · ${esc(p.birth.split('-').reverse().join('/'))}${p.fetes.length?` · <span class="small mute">fête ${p.fetes.map(f=>fmtMD(f.md)).join(', ')}</span>`:''}</span>${p.todo.length?pickHTML(p.todo,'i'+i):''}</li>`).join('')}</ul>${pending.length>50?`<p class="small mute">… et ${pending.length-50} autres.</p>`:''}<div class="btns" style="margin-top:10px"><button type="button" class="main" id="impOk">Ajouter ${pending.length} proche${pending.length>1?'s':''}</button><button type="button" id="impNo">Annuler</button></div>`:'')+
    (bad.length?`<p class="small mute">Ignorées : ${bad.slice(0,8).map(esc).join(' · ')}${bad.length>8?' …':''}</p>`:'');
 }
 function parseText(txt,isVcf){
@@ -338,7 +394,7 @@ function parseText(txt,isVcf){
 const uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function setPeople(list){people=list;usingSample=!people.length;renderWho();render();}
 async function add(list){
-  for(const p of list){const o={id:p.id||uid(),name:p.name.slice(0,80),birth:p.birth};
+  for(const p of list){const o={id:p.id||uid(),name:p.name.slice(0,80),birth:p.birth,prenoms:(p.prenoms||[]).slice(0,6),fetes:(p.fetes||[]).slice(0,6)};
     const i=people.findIndex(x=>x.id===o.id);if(i>=0)people[i]=o;else people.push(o);
     await store.save(o);}
   setPeople(people.slice());
@@ -358,7 +414,7 @@ setPeople(ls('ma-proches')||[]);
     db.collection(col).onSnapshot(snap=>{
       const list=snap.docs.map(d=>d.data()).filter(p=>p&&p.birth);
       if(first){first=false;const loc=ls('ma-proches')||[];if(!snap.metadata?.fromCache&&loc.length){const have=new Set(list.map(p=>p.id));const miss=loc.filter(p=>!have.has(p.id));miss.forEach(p=>store.save(p));list.push(...miss);}}
-      if(editId===null)setPeople(list.map(p=>({id:p.id,name:p.name,birth:p.birth})));
+      if(editId===null)setPeople(list.map(p=>({id:p.id,name:p.name,birth:p.birth,prenoms:p.prenoms||[],fetes:p.fetes||[]})));
     },()=>{});
   }catch(e){}
 })();
@@ -380,8 +436,8 @@ function ics(list){
   const tx=s=>s.replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
   const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mes anniversaires multiples//FR','CALSCALE:GREGORIAN','X-WR-CALNAME:Anniversaires multiples'];
   for(const o of list){const d0=iso(o.date).replace(/-/g,''),d1=iso(new Date(o.date.getTime()+DAY)).replace(/-/g,'');
-    L.push('BEGIN:VEVENT','UID:'+o.key.replace(/[^\w|-]/g,'')+'@anniversaires-multiples','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+d0,'DTEND;VALUE=DATE:'+d1,fold('SUMMARY:'+tx(title(o))),fold('DESCRIPTION:'+tx(`Anniversaire selon le calendrier ${CMAP[o.cal].name} : ${o.lab.replace(/\.$/,'')}.`)),'TRANSP:TRANSPARENT');
-    for(const [t,w] of al)L.push('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:'+t,fold('DESCRIPTION:'+tx(`${w} : anniversaire de ${o.person.name} (${CMAP[o.cal].short})`)),'END:VALARM');
+    L.push('BEGIN:VEVENT','UID:'+o.key.replace(/[^\w|-]/g,'')+'@anniversaires-multiples','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+d0,'DTEND;VALUE=DATE:'+d1,fold('SUMMARY:'+tx(title(o))),fold('DESCRIPTION:'+tx(o.cal==='fete'?`${o.lab}.`:`Anniversaire selon le calendrier ${CMAP[o.cal].name} : ${o.lab.replace(/\.$/,'')}.`)),'TRANSP:TRANSPARENT');
+    for(const [t,w] of al)L.push('BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:'+t,fold('DESCRIPTION:'+tx(o.cal==='fete'?`${w} : fête de ${o.fete.p}`:`${w} : anniversaire de ${o.person.name} (${CMAP[o.cal].short})`)),'END:VALARM');
     L.push('END:VEVENT');}
   L.push('END:VCALENDAR');return L.join('\r\n')+'\r\n';
 }
@@ -397,21 +453,34 @@ $('who').addEventListener('change',render);
 for(const id of ['years','r0','r1','r7'])$(id).addEventListener('change',()=>{savePrefs();countExport()});
 $('tb').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;e.target.checked?off.delete(k):off.add(k);countExport();});
 $('allOn').onclick=()=>{off.clear();render()};$('allOff').onclick=()=>{OCC.forEach(o=>off.add(o.key));render()};
-$('addForm').addEventListener('submit',async e=>{e.preventDefault();const name=$('fName').value.trim();const birth=$('fDate').value;
+let pickWait=null;
+function resetForm(){editId=null;pickWait=null;$('fName').value='';$('fPren').value='';$('fDate').value='';$('fPick').innerHTML='';$('fSave').textContent='Ajouter';$('fCancel').hidden=true;}
+$('addForm').addEventListener('submit',async e=>{e.preventDefault();
+  if(pickWait){const r=readPick($('fPick'));if(r.bad){$('listMsg').textContent='Date de fête à vérifier : écrivez-la sous la forme JJ/MM.';return}
+    const p={...pickWait,fetes:[...pickWait.fetes,...r.fetes]};const id=p.id;resetForm();await add([p]);$('listMsg').textContent=id?'Modification enregistrée.':`${p.name} ajouté·e.`;return}
+  const name=$('fName').value.trim();const birth=$('fDate').value;
   if(!name||!/^\d{4}-\d{2}-\d{2}$/.test(birth)||!valid(...birth.split('-').map(Number))){$('listMsg').textContent='Vérifiez le nom et la date de naissance.';return;}
-  const id=editId;editId=null;await add([{id,name,birth}]);$('fName').value='';$('fDate').value='';$('fSave').textContent='Ajouter';$('fCancel').hidden=true;$('listMsg').textContent=id?'Modification enregistrée.':`${name} ajouté·e.`;});
-$('fCancel').onclick=()=>{editId=null;$('fName').value='';$('fDate').value='';$('fSave').textContent='Ajouter';$('fCancel').hidden=true;};
+  const prenoms=splitPren($('fPren').value).length?splitPren($('fPren').value):firstName(name);
+  const prev=editId?(people.find(x=>x.id===editId)||{}).fetes:[];
+  const r=resolve(prenoms,prev);const base={id:editId,name,birth,prenoms,fetes:r.fetes};
+  if(r.todo.length){pickWait=base;$('fPick').innerHTML=pickHTML(r.todo,'f');$('fSave').textContent='Confirmer';$('fCancel').hidden=false;
+    $('listMsg').textContent=`Choisissez la fête pour ${r.todo.join(', ')} avant d’enregistrer.`;$('fPick').querySelector('input')?.focus();return}
+  const id=editId;resetForm();await add([base]);$('listMsg').textContent=id?'Modification enregistrée.':`${name} ajouté·e.`+(r.fetes.length?` Fête : ${r.fetes.map(f=>f.p+' le '+fmtMD(f.md)).join(', ')}.`:'');});
+$('fCancel').onclick=resetForm;
 $('plist').addEventListener('click',async e=>{const ed=e.target.dataset.ed,dl=e.target.dataset.del;
-  if(ed){const p=people.find(x=>x.id===ed);editId=ed;$('fName').value=p.name;$('fDate').value=p.birth;$('fSave').textContent='Enregistrer';$('fCancel').hidden=false;$('fName').focus();}
+  if(ed){const p=people.find(x=>x.id===ed);pickWait=null;$('fPick').innerHTML='';editId=ed;$('fName').value=p.name;$('fPren').value=(p.prenoms||[]).join(' ');$('fDate').value=p.birth;$('fSave').textContent='Enregistrer';$('fCancel').hidden=false;$('fName').focus();}
   if(dl){if(e.target.dataset.sure){const p=people.find(x=>x.id===dl);await del(dl);$('listMsg').textContent=`${p?p.name:'Proche'} retiré·e.`;}else{e.target.dataset.sure='1';e.target.textContent='Confirmer';setTimeout(()=>{if(e.target.isConnected){delete e.target.dataset.sure;e.target.textContent='Retirer'}},4000);}}});
 $('readPaste').onclick=()=>parseText($('paste').value,false);
 async function readFile(f){if(!f)return;if(f.size>2e6){$('impMsg').textContent='Fichier trop gros (2 Mo au plus).';return;}const t=await f.text();parseText(t,/\.vcf$/i.test(f.name));}
 $('file').addEventListener('change',e=>readFile(e.target.files[0]));
 const dz=$('drop');['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,()=>dz.classList.remove('on')));
 dz.addEventListener('drop',e=>{e.preventDefault();readFile(e.dataTransfer.files[0])});
-$('impPrev').addEventListener('click',async e=>{if(e.target.id==='impOk'){const n=pending.length;await add(pending);pending=[];$('impPrev').innerHTML='';$('paste').value='';$('impMsg').textContent=`${n} proche${n>1?'s':''} ajouté${n>1?'s':''}.`;}
+$('impPrev').addEventListener('click',async e=>{if(e.target.id==='impOk'){
+    let bad=false;for(const li of $('impPrev').querySelectorAll('li[data-i]')){const p=pending[+li.dataset.i];if(!p||!p.todo.length)continue;const r=readPick(li);if(r.bad)bad=true;p.fetes=[...p.fetes,...r.fetes];}
+    if(bad){$('impMsg').textContent='Une date de fête est à vérifier (forme JJ/MM).';for(const p of pending)p.fetes=p.fetes.filter(f=>f.how==='exact');return}
+    const n=pending.length;await add(pending);pending=[];$('impPrev').innerHTML='';$('paste').value='';$('impMsg').textContent=`${n} proche${n>1?'s':''} ajouté${n>1?'s':''}.`;}
   if(e.target.id==='impNo'){pending=[];$('impPrev').innerHTML='';$('impMsg').textContent='';}});
-$('copyList').onclick=async()=>{const t='Nom;Date de naissance\n'+people.map(p=>`${p.name};${p.birth.split('-').reverse().join('/')}`).join('\n');try{await navigator.clipboard.writeText(t);$('listMsg').textContent='Liste copiée.'}catch(e){$('listMsg').textContent='La copie a été refusée par le navigateur.'}};
+$('copyList').onclick=async()=>{const t='Nom;Date de naissance;Prénoms\n'+people.map(p=>`${p.name};${p.birth.split('-').reverse().join('/')};${(p.prenoms||[]).join(' ')}`).join('\n');try{await navigator.clipboard.writeText(t);$('listMsg').textContent='Liste copiée.'}catch(e){$('listMsg').textContent='La copie a été refusée par le navigateur.'}};
 function needReal(){if(usingSample){$('dlMsg').textContent='Ajoutez d’abord vos proches : les exemples ne sont pas exportés.';return true}return false}
 $('dl').onclick=async()=>{if(needReal())return;const list=exportList();if(!list.length){$('dlMsg').textContent='Rien à exporter.';return}
   const txt=ics(list);const name='anniversaires-multiples.ics';
@@ -422,6 +491,6 @@ $('cp').onclick=async()=>{if(needReal())return;const txt=ics(exportList());$('ic
 addEventListener('claude:export',e=>e.detail.setRows('#tb',OCC.map(o=>({'Date':iso(o.date),'Proche':o.person.name,'Calendrier':CMAP[o.cal].name,'Dans ce calendrier':o.lab,'Âge':o.age}))));
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#fName,#fDate,#paste').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#fName,#fPren,#fDate,#paste').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
